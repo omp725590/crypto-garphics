@@ -1,101 +1,139 @@
 import hashlib
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
+from cryptography.hazmat.primitives import hashes
 
-# Vehicle database (in-memory)
-vehicle_db = {}
-
-# Generate RSA keys (global, one-time)
-private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-public_key = private_key.public_key()
+# ------------------- GLOBAL VARIABLES -------------------
+vehicle_db = {}  # Vehicle Registration Database
+private_key = None
+public_key = None
 
 
-# ------------------- Function Definitions -------------------
+# ------------------- FUNCTIONS -------------------
 
-def sha256_hash():
-    message = input("Enter message to hash: ")
-    hashed = hashlib.sha256(message.encode()).hexdigest()
-    print(f"SHA-256 Hash: {hashed}")
+def generate_sha256_hash():
+    """Generate SHA-256 hash of a given message"""
+    message = input("Enter a message to hash: ").strip()
+    if not message:
+        print(" Message cannot be empty.")
+        return
+    hash_value = hashlib.sha256(message.encode()).hexdigest()
+    print(f" SHA-256 Hash: {hash_value}")
 
 
-def create_digital_signature():
-    message = input("Enter message to sign: ").encode()
+def generate_key_pair():
+    """Generate RSA public and private keys"""
+    global private_key, public_key
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    print(" Public–Private key pair generated successfully!")
 
+
+def create_and_verify_signature():
+    """Sign and verify a message using digital signature"""
+    global private_key, public_key
+
+    if private_key is None or public_key is None:
+        print(" Please generate the key pair first (Option 2).")
+        return
+
+    message = input("Enter a message to sign: ").encode()
+
+    # Create signature
     signature = private_key.sign(
         message,
-        padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+        padding.PSS(
+            mgf=padding.MGF1(hashes.SHA256()),
+            salt_length=padding.PSS.MAX_LENGTH
+        ),
         hashes.SHA256()
     )
-    print(" Digital Signature created successfully!")
-    print(f"Signature (hex): {signature.hex()}")
 
+    print("\n Digital Signature created successfully!")
+    print(f"Signature (Hex): {signature.hex()}")
 
-def verify_digital_signature():
-    message = input("Enter message to verify: ").encode()
-    signature_hex = input("Enter signature (hex): ")
-    signature = bytes.fromhex(signature_hex)
-
+    # Verify the signature
     try:
         public_key.verify(
             signature,
             message,
-            padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+            padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.MAX_LENGTH
+            ),
             hashes.SHA256()
         )
-        print("signature is VALID.")
+        print(" Signature verified successfully — VALID!")
     except Exception:
-        print("ignature is INVALID!")
+        print(" Signature verification failed — INVALID!")
 
 
 def register_vehicle():
-    number_plate = input("Enter Vehicle Number Plate: ")
-    owner = input("Enter Owner Name: ")
-    model = input("Enter Vehicle Model: ")
+    """Register a vehicle (no duplicate number plates allowed)"""
+    number_plate = input("Enter Vehicle Number Plate: ").strip().upper()
+    if not number_plate:
+        print(" Number Plate cannot be empty.")
+        return
 
-    vehicle_db[number_plate] = {"owner": owner, "model": model}
-    print("Vehicle registered successfully!")
+    if number_plate in vehicle_db:
+        print(" This vehicle is already registered.")
+        return
+
+    owner = input("Enter Owner Name: ").strip()
+    model = input("Enter Vehicle Model: ").strip()
+
+    if not owner or not model:
+        print(" Owner and Model cannot be empty.")
+        return
+
+    vehicle_db[number_plate] = {"Owner": owner, "Model": model}
+    print(" Vehicle registered successfully!")
 
 
-def get_vehicle():
-    number_plate = input("Enter Vehicle Number Plate to retrieve: ")
+def retrieve_vehicle():
+    """Retrieve vehicle details by number plate"""
+    number_plate = input("Enter Vehicle Number Plate to retrieve: ").strip().upper()
+
     if number_plate in vehicle_db:
         details = vehicle_db[number_plate]
-        print(f"Vehicle Found:\n Owner: {details['owner']}\n Model: {details['model']}")
+        print(f"\n Vehicle Found:")
+        print(f"   Owner: {details['Owner']}")
+        print(f"   Model: {details['Model']}")
     else:
-        print("Vehicle not found!")
+        print(" Vehicle not found in the database.")
 
 
-# ------------------- Menu Driven App -------------------
+# ------------------- MAIN MENU -------------------
 
 def main():
     while True:
-        print("\n=== Cryptography & Blockchain Fundamentals ===")
+        print("\n=======  Cryptography & Blockchain Fundamentals =======")
         print("1. Generate SHA-256 Hash")
-        print("2. Create Digital Signature")
-        print("3. Verify Digital Signature")
+        print("2. Generate Public–Private Key Pair")
+        print("3. Create & Verify Digital Signature")
         print("4. Register Vehicle")
-        print("5. Get Vehicle Details")
+        print("5. Retrieve Vehicle Details")
         print("6. Exit")
+        print("=========================================================")
 
-        choice = input("Enter choice: ")
+        choice = input("Enter your choice (1-6): ").strip()
 
         if choice == "1":
-            sha256_hash()
+            generate_sha256_hash()
         elif choice == "2":
-            create_digital_signature()
+            generate_key_pair()
         elif choice == "3":
-            verify_digital_signature()
+            create_and_verify_signature()
         elif choice == "4":
             register_vehicle()
         elif choice == "5":
-            get_vehicle()
+            retrieve_vehicle()
         elif choice == "6":
-            print("Exiting... Bye!")
+            print(" Exiting... Thank you for using the system!")
             break
         else:
-            print("Invalid choice. Try again.")
+            print(" Invalid choice! Please enter a number between 1 and 6.")
 
 
 if __name__ == "__main__":
     main()
+
